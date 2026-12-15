@@ -21,7 +21,7 @@ function mapError(err: unknown): ReplayParseError {
   }
   return new ReplayParseError(
     'PARSE_FAILED',
-    `The replay could not be parsed (${scrub(msg)}). It may come from a Fortnite build that this parser does not support yet.`,
+    `The replay could not be parsed (${scrub(msg)}). The file may be corrupted or incomplete, or come from a Fortnite build that this parser does not support yet.`,
   );
 }
 

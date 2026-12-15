@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    name: Typecheck, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # Fixture-based tests are skipped automatically when the replays are absent.
+      - run: npm test
+      - run: npm run build
+
+  real-replays:
+    name: Integration tests on real replays
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run fixtures
+      - run: npx vitest run test/fixtures.test.ts
+        working-directory: server
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096

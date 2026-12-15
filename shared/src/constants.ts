@@ -33,3 +33,13 @@ export const FLAG = {
  */
 export const HOLD_GAP_SEC = 2.0;
 export const GLIDE_SEC = 0.25;
+
+/**
+ * A pawn's replicated location is the centre of its collision capsule, not its
+ * feet. The viewer draws feet this far below the sample, and the server
+ * subtracts it when inferring ground height from footprints, so models stand
+ * on the inferred ground. 88 cm is Unreal's default character capsule half
+ * height; it is an ASSUMPTION (documented in docs/DATA_FORMAT.md) and is only
+ * visual: it never changes extracted positions.
+ */
+export const PAWN_CAPSULE_HALF_HEIGHT_CM = 88;

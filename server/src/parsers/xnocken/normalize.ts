@@ -1,4 +1,4 @@
-import { COL, FLAG, SCHEMA_VERSION, TRACK_STRIDE } from '../../../../shared/src/constants';
+import { COL, FLAG, PAWN_CAPSULE_HALF_HEIGHT_CM, SCHEMA_VERSION, TRACK_STRIDE } from '../../../../shared/src/constants';
 import type {
   Bounds,
   Capabilities,
@@ -277,7 +277,7 @@ export function normalize(raw: RawReplay, rec: PawnRecorder, ctx: NormalizeConte
         if (i > 0 && !((tracks[o + COL.FLAGS]! | tracks[o - TRACK_STRIDE + COL.FLAGS]!) & groundExclude)) {
           const dt = t - tracks[o - TRACK_STRIDE + COL.T]!;
           const dz = z - tracks[o - TRACK_STRIDE + COL.Z]!;
-          if (dt > 0 && Math.abs(dz / dt) < 400 && z < 30_000) ground.push({ x, y, z });
+          if (dt > 0 && Math.abs(dz / dt) < 400 && z < 30_000) ground.push({ x, y, z: z - PAWN_CAPSULE_HALF_HEIGHT_CM });
         }
       }
     }

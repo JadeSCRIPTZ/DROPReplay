@@ -2,19 +2,26 @@
   "name": "dropreplay",
   "version": "0.1.0",
   "private": true,
-  "description": "DROPReplay — turn Fortnite .replay files into an interactive 3D match viewer",
+  "description": "DROPReplay \u2014 turn Fortnite .replay files into an interactive 3D match viewer",
   "license": "MIT",
-  "workspaces": ["server", "web"],
-  "engines": { "node": ">=20" },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "concurrently -n server,web -c orange,blue \"npm run dev -w server\" \"npm run dev -w web\"",
     "build": "npm run build -w web",
     "start": "npm run start -w server",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
     "test": "npm run test -w server && npm run test -w web",
-    "fixtures": "bash scripts/fetch-fixtures.sh"
+    "fixtures": "bash scripts/fetch-fixtures.sh",
+    "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.1.0"
+    "concurrently": "^9.1.0",
+    "playwright-core": "^1.49.1"
   }
 }
