@@ -1,6 +1,6 @@
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { DirectionalLight, DoubleSide, GridHelper, Mesh, MeshStandardMaterial, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+import { DirectionalLight, DoubleSide, GridHelper, MeshStandardMaterial, SRGBColorSpace, TextureLoader, type Texture } from 'three';
 import { PAWN_CAPSULE_HALF_HEIGHT_CM } from '@shared/constants';
 import { ueToThree } from '../core/coords';
 import { useApp } from '../state/store';
@@ -11,25 +11,11 @@ function flatY(minZ: number | undefined): number {
   return ((minZ ?? 0) - PAWN_CAPSULE_HALF_HEIGHT_CM) * 0.01;
 }
 
-function TexturedTerrain({ url }: { url: string }): Texture {
-  const tex = useLoader(TextureLoader, url);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function useMapTexture(): Texture | null {
-  const mt = useApp((s) => s.mapTexture);
-  const use = useApp((s) => s.useMapTexture);
-  return mt && use ? TexturedTerrain({ url: mt.url }) : null;
-}
-
-export function Terrain() {
+/** The terrain surface. `tex` is optional; hooks here run unconditionally. */
+function TerrainSurface({ tex }: { tex: Texture | null }) {
   const replay = useApp((s) => s.replay)!;
   const mapTexture = useApp((s) => s.mapTexture);
   const { ground, bounds } = replay.data;
-  const tex = useMapTexture();
-  const ref = useRef<Mesh>(null);
 
   const geometry = useMemo(
     () => (ground ? buildTerrainGeometry(ground, tex && mapTexture ? mapTexture.bounds : null) : null),
@@ -66,12 +52,12 @@ export function Terrain() {
   useEffect(() => () => material.dispose(), [material]);
 
   const y = flatY(bounds?.minZ);
-  const size = 200_000;
+  const lowest = ground ? ground.heights.reduce((a, b) => Math.min(a, b), Infinity) : 0;
   return (
     <group>
       {geometry ? (
         // Terrain is never a pick target: players are picked by screen distance.
-        <mesh ref={ref} geometry={geometry} material={material} receiveShadow raycast={() => null} />
+        <mesh geometry={geometry} material={material} receiveShadow raycast={() => null} />
       ) : (
         <mesh rotation-x={-Math.PI / 2} position={[0, y, 0]} receiveShadow raycast={() => null}>
           <planeGeometry args={[20_000, 20_000]} />
@@ -79,12 +65,29 @@ export function Terrain() {
         </mesh>
       )}
       {/* Dark skirt so the map does not float in the void. */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, (geometry ? ((ground!.heights.reduce((a, b) => Math.min(a, b), Infinity) - 1) * 0.01) : y) - 0.5, 0]} raycast={() => null}>
-        <planeGeometry args={[size, size]} />
+      <mesh rotation-x={-Math.PI / 2} position={[0, (geometry ? (lowest - 1) * 0.01 : y) - 0.5, 0]} raycast={() => null}>
+        <planeGeometry args={[200_000, 200_000]} />
         <meshBasicMaterial color="#0b0d10" />
       </mesh>
     </group>
   );
+}
+
+/** Loads the user's map image (suspends while loading) and hands it to the surface. */
+function TexturedTerrain({ url }: { url: string }) {
+  const tex = useLoader(TextureLoader, url);
+  useMemo(() => {
+    tex.colorSpace = SRGBColorSpace;
+    tex.anisotropy = 8;
+  }, [tex]);
+  useEffect(() => () => { useLoader.clear(TextureLoader, url); tex.dispose(); }, [tex, url]);
+  return <TerrainSurface tex={tex} />;
+}
+
+export function Terrain() {
+  const mapTexture = useApp((s) => s.mapTexture);
+  const useTexture = useApp((s) => s.useMapTexture);
+  return mapTexture && useTexture ? <TexturedTerrain url={mapTexture.url} /> : <TerrainSurface tex={null} />;
 }
 
 export function GridLayer() {

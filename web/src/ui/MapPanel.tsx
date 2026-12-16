@@ -1,6 +1,7 @@
 import { Box, Image as ImageIcon, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { cx } from '../lib/format';
+import { groundHeightAt } from '../viewer/terrainGeometry';
 import { useApp, type LabelMode, type TrailMode } from '../state/store';
 
 const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => (
@@ -82,7 +83,11 @@ export function MapPanel() {
         <p className="text-[11px] text-ink-400">Load your own .glb / .gltf (buildings, props). Positions are in Unreal units (cm).</p>
         <input ref={glb} type="file" accept=".glb,.gltf,model/gltf-binary" hidden data-testid="model-input" onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) s.addModel({ url: URL.createObjectURL(f), name: f.name, x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2, z: b.minZ, scale: 1 });
+          if (f) {
+            // Start on the (inferred) ground at the map centre, not at sea level.
+            const x = (b.minX + b.maxX) / 2, y = (b.minY + b.maxY) / 2;
+            s.addModel({ url: URL.createObjectURL(f), name: f.name, x, y, z: (ground ? groundHeightAt(ground, x, y) : null) ?? b.minZ, scale: 1 });
+          }
           e.target.value = '';
         }} />
         <button className="btn w-full" onClick={() => glb.current?.click()}><Box size={14} /> Add 3D model</button>

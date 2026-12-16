@@ -17,7 +17,8 @@ class ModelBoundary extends Component<{ children: ReactNode; name: string }, { f
 }
 
 function Model({ m }: { m: UserModel }) {
-  const gltf = useGLTF(m.url);
+  // Draco decoding is disabled: its decoder would be fetched from a third-party CDN.
+  const gltf = useGLTF(m.url, false);
   const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
   useEffect(() => () => useGLTF.clear(m.url), [m.url]);
   const p = ueToThree(m.x, m.y, m.z);

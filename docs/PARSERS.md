@@ -13,7 +13,7 @@ Select one with `REPLAY_PARSER=<id>`. Adapters are registered lazily in `server/
 
 ## Built in: `xnocken`
 
-[`fortnite-replay-parser`](https://github.com/xNocken/replay-reader) (JavaScript).
+[`fortnite-replay-parser`](https://github.com/xNocken/replay-reader) (JavaScript), **pinned to commit `7da45e4`** of the GitHub repository (June 2025) in `server/package.json`. The npm release (1.4.8, June 2023) predates fixes for unencrypted replays and a header-parsing crash, and the upstream demo project also depends on GitHub master. To update, change the commit hash and re-run `npm run fixtures && npm test`.
 
 What the adapter does (`server/src/parsers/xnocken/`):
 
@@ -21,7 +21,7 @@ What the adapter does (`server/src/parsers/xnocken/`):
 - `normalize.ts` – merges pawn instances into players, links events to players, derives deaths only when no event records exist, aligns the storm to the replay clock, infers bounds and the ground heightmap, computes `capabilities` and `warnings`.
 - `adapter.ts` – reads the file, validates the magic number, maps library errors to user-safe messages.
 
-Version handling: the library selects its own per-build behaviour. Verified builds are **17.21 and 17.40**. If a build is unsupported the adapter returns `PARSE_FAILED` with a readable message. If it parses but contains no movement, `capabilities.positions` is `false` and the viewer says so.
+Version handling: the library selects its own per-build behaviour. Verified builds are **17.21 and 17.40**; nothing newer could be tested because no newer replay was available. The upstream JavaScript project has seen little activity since early 2025 while the C# decompressor is actively maintained, so recent Fortnite builds are the main risk. If a build is unsupported the adapter returns `PARSE_FAILED` with a readable message. If it parses but contains no movement, `capabilities.positions` is `false` and the viewer says so.
 
 ### Debugging a replay that does not parse or lacks data
 

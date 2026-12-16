@@ -16,7 +16,8 @@ export function createApp(cfg: Config, jobs: JobManager): express.Express {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'"],
+          // 'wasm-unsafe-eval' allows WebAssembly only (glTF meshopt decoder), never JS eval().
+          scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:', 'blob:'],
           connectSrc: ["'self'", 'blob:', 'data:'],

@@ -50,6 +50,15 @@ describe('API', () => {
     expect(r.body.ok).toBe(true);
   });
 
+  it('sends a strict CSP that allows WebAssembly but never JS eval or third-party hosts', async () => {
+    const { app } = mk(okRunner);
+    const csp = (await request(app).get('/api/health')).headers['content-security-policy']!;
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(csp).not.toMatch(/(?<!wasm-)unsafe-eval/);
+    expect(csp).not.toMatch(/https?:\/\//); // no external origins at all
+    expect(csp).toContain("frame-ancestors 'none'");
+  });
+
   it('rejects non-.replay extensions and bad signatures', async () => {
     const { app } = mk(okRunner);
     const a = await request(app).post('/api/replays').attach('replay', Buffer.from('x'), 'a.txt');

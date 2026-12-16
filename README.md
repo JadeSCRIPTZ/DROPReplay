@@ -22,7 +22,7 @@
 
 ## Features
 
-- **Real parsing** with [`fortnite-replay-parser`](https://github.com/xNocken/replay-reader), including a custom recorder that keeps the full **movement history** of every player (the stock parser only keeps the last position) and reads `TeamIndex` / `Place` / `SquadId`, which the replay declares but the stock parser skips.
+- **Real parsing** with [`fortnite-replay-parser`](https://github.com/xNocken/replay-reader) (pinned to a GitHub master commit; the npm release is from 2023 and lacks later fixes), including a custom recorder that keeps the full **movement history** of every player (the stock parser only keeps the last position) and reads `TeamIndex` / `Place` / `SquadId`, which the replay declares but the stock parser skips.
 - **3D viewer** (React Three Fiber): instanced low-poly humanoids with poses driven by real pawn state (running, skydiving, parachute, knocked, crouched, vehicle), team colours, name tags, trails, storm circle, event markers, map dots that stay visible when zoomed out.
 - **Six camera modes**: Free, Follow, Third person, Top down, Cinematic (automatic framing of the action) and Spectator (auto-switches to the killer when the followed player goes out). Smooth transitions, focus, reset.
 - **One match clock** for everything: players, rotations, states, eliminations, storm. Drag-to-seek, 0.25×–4×, ±10 s, previous/next elimination, restart, fullscreen. Seeking backwards or forwards is stateless and safe (unit-tested).
@@ -197,7 +197,7 @@ Measured in headless Chromium with a *software* renderer (no GPU, about 4 fps, s
 ## Troubleshooting
 
 - **"Server offline"** – start the backend (`npm run dev` or `npm start`).
-- **"could not be parsed … unsupported build"** – the replay may be corrupted, or from a build newer than the parser supports. See [`docs/PARSERS.md`](docs/PARSERS.md) for the C# fallback path. The parser was verified on builds 17.21 and 17.40 only.
+- **"could not be parsed … unsupported build"** – the replay may be corrupted, or from a Fortnite build newer than the parser supports. **This project was verified only on builds 17.21 and 17.40**; the JavaScript parser has had little maintenance since early 2025, so recent builds may fail or lack data. See [`docs/PARSERS.md`](docs/PARSERS.md) for the C# fallback path.
 - **Out of memory on a huge replay** – raise `WORKER_MAX_HEAP_MB`.
 - **Few players are drawn** – client-side recordings only contain players that were replicated to the recorder; the player panel says "Not tracked".
 - **Slow viewer** – lower the browser zoom/window size; the renderer caps pixel ratio at 1.75.
