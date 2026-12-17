@@ -32,6 +32,10 @@ await parse(fs.readFileSync('x.replay'), { debug: true });
 
 `debug: true` writes `netfieldexports.txt` (what the parser reads) and `notReadingGroups.txt` (what the replay declares but the parser ignores, which is where `TeamIndex`/`Place` were found). Add missing properties with `customNetFieldExports` (see `customNetFieldExports` in `recorder.ts`).
 
+### Licensing note
+
+`fortnite-replay-parser` (MIT) depends on `ooz-wasm` (GPL-3.0-or-later) to decompress replays. That is fine for a server-side parser that you run, but it is the reason the parser is *not* bundled into the static web app. Keep it that way unless you are prepared to distribute the result under the GPL.
+
 ## Fallback: C# FortniteReplayDecompressor
 
 [`Shiqan/FortniteReplayDecompressor`](https://github.com/Shiqan/FortniteReplayDecompressor) tracks new Fortnite builds closely and is the usual alternative when the JavaScript parser lags behind. **It is not wired up in this repository.** To add it:

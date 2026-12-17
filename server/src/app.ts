@@ -30,11 +30,23 @@ export function createApp(cfg: Config, jobs: JobManager): express.Express {
     }),
   );
 
-  if (cfg.corsOrigin) {
+  if (cfg.corsOrigins.length > 0) {
+    // Lets a page hosted elsewhere (the static GitHub Pages site) use THIS server as its parser.
+    // Only the listed origins get CORS headers; everyone else is treated as same-origin only.
     app.use((req, res, next) => {
-      res.setHeader('Access-Control-Allow-Origin', cfg.corsOrigin!);
-      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      const origin = req.headers.origin;
+      if (origin && cfg.corsOrigins.includes(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        res.setHeader('Access-Control-Max-Age', '600');
+        // Chrome's Private Network Access: a public site talking to localhost needs this opt-in.
+        if (req.headers['access-control-request-private-network'] === 'true') {
+          res.setHeader('Access-Control-Allow-Private-Network', 'true');
+        }
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      }
       if (req.method === 'OPTIONS') return void res.status(204).end();
       next();
     });

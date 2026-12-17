@@ -8,6 +8,8 @@
 ![node](https://img.shields.io/badge/node-%E2%89%A520-informational)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
+### **[▶ Open the live site](https://jadescriptz.github.io/DROPReplay/)** · [Try Demo Mode directly](https://jadescriptz.github.io/DROPReplay/?demo)
+
 <img src="docs/screenshots/overview.png" alt="DROPReplay viewer in Demo Mode" width="900">
 
 <sub>Screenshot: <b>Demo Mode</b> (synthetic data, clearly labelled in the app). Real replays contain real players' names, so none are shown here.</sub>
@@ -29,6 +31,7 @@
 - **Panels**: player list (search, team filter, sort, visibility toggle, per-player stats), event timeline (click to seek + focus + details), match statistics, map/assets.
 - **Terrain from data**: a ground heightmap inferred from where grounded players actually stood (unwalked areas are interpolated and drawn darker). You can add your own map texture and `.glb` models. **No Fortnite assets are bundled or redistributed.**
 - **Demo Mode**: a synthetic match that exercises every feature when you have no replay at hand.
+- **`.dropreplay` files**: export a parsed replay and open it anywhere without a server (see the hosted-site section). Imports are validated strictly, so a corrupted or malicious file cannot crash the viewer.
 - **Private by design**: no account; parsing happens on your own backend; uploaded files are deleted the moment parsing ends; your library lives in your browser (IndexedDB).
 
 <table>
@@ -38,6 +41,32 @@
 </tr>
 <tr><td align="center"><sub>Third person, with the selected player's full path</sub></td><td align="center"><sub>Top-down map with the Stats tab</sub></td></tr>
 </table>
+
+## The hosted site (GitHub Pages)
+
+**https://jadescriptz.github.io/DROPReplay/** is the full web app, deployed automatically from `main` by [`pages.yml`](.github/workflows/pages.yml).
+
+GitHub Pages only serves static files, so the Node server that reads raw `.replay` files cannot run there. What works on the hosted site:
+
+| | Hosted site | With your local server connected |
+|---|---|---|
+| **Demo Mode** (synthetic match) | yes | yes |
+| Open a **`.dropreplay`** file (an already parsed replay) | yes, fully in your browser | yes |
+| Export any open replay as `.dropreplay` | yes | yes |
+| Open a raw **`.replay`** | no | yes |
+
+**Parse once, view anywhere.** Run the server locally, open a real replay, press the download icon in the viewer header (or on a library card) to save a `.dropreplay` file. That file holds the parsed match (players, tracks, events, storm; ~1.5 MB for a 20 MB replay) and opens on the hosted site, or on any copy of the app, with no server and no upload. It contains player names exactly as shown in the viewer, so share it like you would share the replay itself.
+
+**Use the hosted site as the interface for your own server.** Click the status chip in the top bar, enter `http://127.0.0.1:8787`, and allow the site in your server's `.env`:
+
+```bash
+echo "CORS_ORIGIN=https://jadescriptz.github.io" > .env
+npm start
+```
+
+Your replay then goes straight from your browser to *your* machine. Only connect servers you trust, because the replay file is uploaded to whichever server you enter (the app warns you when it is not a local address). Browsers differ in how they treat a public site talking to `localhost` (Chrome may show a "local network access" prompt; Safari can block it), so if connecting fails, run the app locally (`npm run dev`) or use the `.dropreplay` route instead.
+
+**Why isn't the parser in the browser?** Two reasons. Every compressed replay is decompressed with [`ooz-wasm`](https://github.com/SnosMe/ooz-wasm), which is licensed GPL-3.0-or-later, and shipping it inside a published web bundle would make that bundle subject to the GPL, which is a licensing decision for the project owner. And the parsing library depends on Node APIs (`fs`, `crypto`, dynamic `require`), so a browser port is a real rewrite rather than a flag.
 
 ## Quick start
 
@@ -140,7 +169,7 @@ Copy `.env.example` to `.env`. Everything is optional.
 | `SAMPLE_INTERVAL_SEC` | `0.1` | Stored movement resolution |
 | `RESULT_TTL_MIN` / `MAX_STORED_RESULTS` | `30` / `6` | In-memory result retention |
 | `UPLOAD_RATE_LIMIT` | `60` | Uploads per IP per 15 min |
-| `CORS_ORIGIN` | – | Only if the web app is hosted elsewhere |
+| `CORS_ORIGIN` | – | Comma-separated origins allowed to use this server from another site, e.g. `https://jadescriptz.github.io` |
 | `SERVE_WEB` | `true` | Serve `web/dist` from the server |
 
 ## API
@@ -189,7 +218,7 @@ Measured in headless Chromium with a *software* renderer (no GPU, about 4 fps, s
 
 ## Privacy & legal
 
-- No account, no analytics, no third-party requests. Fonts are bundled.
+- No account, no analytics, no third-party requests. Fonts are bundled. The hosted build also ships a Content Security Policy that only lets it talk to itself and to the server you connect.
 - Uploaded files are deleted as soon as parsing finishes (and on startup after a crash). Parsed results live in server memory for `RESULT_TTL_MIN` and in *your* browser's IndexedDB.
 - No Fortnite artwork or models are included. The terrain is procedural or inferred; bring your own textures and models if you want a recognizable island.
 - DROPReplay is an unofficial fan tool, not affiliated with or endorsed by Epic Games. Fortnite is a trademark of Epic Games, Inc.
@@ -208,4 +237,6 @@ Built on [xNocken/replay-reader](https://github.com/xNocken/replay-reader) (MIT)
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) for this project's own code.
+
+Third-party note (not legal advice): the parser depends on [`ooz-wasm`](https://github.com/SnosMe/ooz-wasm) (**GPL-3.0-or-later**) for Oodle decompression. In this project it only runs on the server and is installed from npm, not bundled into the web app or redistributed in this repository. If you ever bundle the parser into something you distribute (for example a browser or desktop build), the GPL's terms apply to that distribution.

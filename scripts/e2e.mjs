@@ -132,6 +132,28 @@ try {
   check('selecting a player shows their stats', !!(await page.$('[data-testid=selection-card]')));
 
 
+
+  // export the open replay as .dropreplay and open it again (no server involved)
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=export]')]);
+  const bundlePath = path.join(OUT, 'exported.dropreplay');
+  await download.saveAs(bundlePath);
+  check('export downloads a .dropreplay file', download.suggestedFilename().endsWith('.dropreplay') && fs.statSync(bundlePath).size > 1000);
+  await page.click('button[aria-label="Back to dashboard"]');
+  await page.waitForSelector('[data-testid=dropzone]');
+  await page.setInputFiles('[data-testid=file-input]', bundlePath);
+  await page.waitForSelector('[data-testid=viewer]', { timeout: 20000 });
+  check('the exported file re-opens and stays labelled as demo', !!(await page.$('[data-testid=demo-badge]')));
+  fs.writeFileSync(path.join(OUT, 'damaged.dropreplay'), fs.readFileSync(bundlePath).subarray(0, 3000));
+  await page.click('button[aria-label="Back to dashboard"]');
+  await page.waitForSelector('[data-testid=dropzone]');
+  await page.setInputFiles('[data-testid=file-input]', path.join(OUT, 'damaged.dropreplay'));
+  await page.waitForSelector('[data-testid=error-card]');
+  check('a damaged .dropreplay is rejected with a clear message', /damaged|incomplete/i.test(await page.innerText('[data-testid=error-message]')));
+  await page.click('text=Dismiss');
+  await page.click('[data-testid=hero-demo]');
+  await page.waitForSelector('canvas');
+  await sleep(1500);
+
   // user-supplied map texture + 3D model (also proves the CSP allows glTF decoding)
   const requests = [];
   page.on('request', (r) => requests.push(r.url()));

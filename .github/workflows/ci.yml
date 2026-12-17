@@ -20,6 +20,11 @@ jobs:
       # Fixture-based tests are skipped automatically when the replays are absent.
       - run: npm test
       - run: npm run build
+      - name: Pages build sanity (base path + security policy)
+        run: |
+          VITE_BASE=/DROPReplay/ VITE_PAGES=1 npm run build -w web
+          grep -q '/DROPReplay/assets/' web/dist/index.html
+          grep -q 'Content-Security-Policy' web/dist/index.html
 
   real-replays:
     name: Integration tests on real replays

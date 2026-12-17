@@ -1,7 +1,10 @@
-import { AlertTriangle, Box, Clock, FileUp, Film, Loader2, Play, Sparkles, Swords, Trash2, Users, X } from 'lucide-react';
+import { AlertTriangle, Box, Clock, Download, FileUp, Film, Info, Loader2, Play, Sparkles, Swords, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { openDemo } from '../App';
+import { IS_STATIC_BUILD } from '../api/base';
 import { ApiClientError, processReplayFile, type ProcessStatus } from '../api/client';
+import { BundleFormatError, BUNDLE_EXTENSION, decodeBundle, downloadBundle } from '../core/bundleFile';
+import { useServer } from '../state/server';
 import { deleteFromLibrary, listLibrary, loadFromLibrary, saveToLibrary, clearLibrary, type LibraryEntry } from '../core/library';
 import { loadBundle } from '../core/replay';
 import { cx, formatBytes, formatClock, formatDate } from '../lib/format';
@@ -35,12 +38,37 @@ export function Dashboard() {
 
   const start = useCallback(
     async (file: File) => {
-      if (!/\.replay$/i.test(file.name)) {
-        setJob({ kind: 'error', file, code: 'BAD_TYPE', message: 'Only Fortnite .replay files are supported.' });
+      const isBundle = /\.dropreplay$/i.test(file.name);
+      if (!isBundle && !/\.replay$/i.test(file.name)) {
+        setJob({ kind: 'error', file, code: 'BAD_TYPE', message: `Only Fortnite .replay files, or ${BUNDLE_EXTENSION} files exported from DROPReplay, are supported.` });
         return;
       }
       if (file.size > MAX_CLIENT_MB * 1024 * 1024) {
         setJob({ kind: 'error', file, code: 'FILE_TOO_LARGE', message: `This file is ${formatBytes(file.size)}. The limit is ${MAX_CLIENT_MB} MB.` });
+        return;
+      }
+      if (isBundle) {
+        // Already-parsed replay: opens entirely in the browser, no server involved.
+        try {
+          const bundle = decodeBundle(await file.arrayBuffer());
+          await saveToLibrary(bundle).catch((e) => console.warn('Could not save to the browser library:', e));
+          refresh();
+          openReplay(loadBundle(bundle));
+        } catch (e) {
+          setJob({ kind: 'error', file, code: 'BAD_BUNDLE', message: e instanceof BundleFormatError ? e.message : 'This file could not be read.' });
+        }
+        return;
+      }
+      // Raw replay: needs a parser server. Say so up front instead of failing after an upload attempt.
+      let server = useServer.getState().status;
+      if (server.state !== 'online') server = await useServer.getState().check();
+      if (server.state === 'offline') {
+        setJob({
+          kind: 'error', file, code: 'NO_SERVER',
+          message: IS_STATIC_BUILD
+            ? 'Reading a raw .replay needs a DROPReplay server, and this hosted site cannot run one (GitHub Pages only serves static files). Run the server on your computer and connect it, or open a .dropreplay file that was exported from an already parsed replay.'
+            : server.reason,
+        });
         return;
       }
       abort.current?.abort();
@@ -68,6 +96,11 @@ export function Dashboard() {
     setDragging(false);
     const f = e.dataTransfer.files[0];
     if (f) void start(f);
+  };
+
+  const exportEntry = async (id: string) => {
+    const b = await loadFromLibrary(id);
+    if (b) downloadBundle(b);
   };
 
   const open = async (id: string) => {
@@ -102,8 +135,17 @@ export function Dashboard() {
                 <Sparkles size={15} className="text-volt-300" /> Try Demo Mode
                 <span className="chip chip-demo !py-0">synthetic</span>
               </button>
-              <span className="text-xs text-ink-400">Files are parsed on this app&apos;s own server and never sent to third parties.</span>
+              <span className="text-xs text-ink-400">Files are parsed on a server you run and never sent to third parties.</span>
             </div>
+            {IS_STATIC_BUILD && (
+              <div className="panel mt-5 flex max-w-md gap-2.5 p-3 text-xs leading-relaxed text-ink-300" data-testid="static-note">
+                <Info size={15} className="mt-0.5 flex-none text-volt-300" />
+                <div>
+                  <b className="text-ink-100">Hosted version.</b> Demo mode and <span className="font-mono">.dropreplay</span> files work right here. Reading a raw <span className="font-mono">.replay</span> needs the server running on your own computer.{' '}
+                  <button className="text-volt-300 underline underline-offset-2 hover:text-volt-400" onClick={() => useServer.getState().setSettingsOpen(true)}>Connect your server</button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div
@@ -125,14 +167,14 @@ export function Dashboard() {
                   <FileUp className="text-flame-400" size={26} />
                 </div>
                 <div className="relative font-display text-lg font-semibold">Drop a .replay file here</div>
-                <div className="relative mt-1 text-sm text-ink-300">or browse your computer. Up to {MAX_CLIENT_MB} MB.</div>
+                <div className="relative mt-1 text-sm text-ink-300">or browse your computer. Also opens <span className="font-mono">.dropreplay</span> files. Up to {MAX_CLIENT_MB} MB.</div>
                 <button className="btn btn-primary relative mt-5" onClick={() => input.current?.click()} data-testid="browse">
                   Browse files
                 </button>
                 <input
                   ref={input}
                   type="file"
-                  accept=".replay"
+                  accept=".replay,.dropreplay"
                   hidden
                   data-testid="file-input"
                   onChange={(e) => {
@@ -176,7 +218,7 @@ export function Dashboard() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {library.map((e, i) => (
-                <ReplayCard key={e.id} e={e} latest={i === 0} onOpen={() => void open(e.id)} onDelete={() => void deleteFromLibrary(e.id).then(refresh)} />
+                <ReplayCard key={e.id} e={e} latest={i === 0} onOpen={() => void open(e.id)} onExport={() => void exportEntry(e.id)} onDelete={() => void deleteFromLibrary(e.id).then(refresh)} />
               ))}
             </div>
           )}
@@ -246,7 +288,8 @@ function ErrorCard({ job, onRetry, onDismiss }: { job: Extract<Job, { kind: 'err
         <p className="text-sm text-ink-200" data-testid="error-message">{job.message}</p>
         <div className="mt-1 font-mono text-[10px] text-ink-500">{job.code}</div>
         <div className="mt-4 flex gap-2">
-          {job.code !== 'BAD_TYPE' && job.code !== 'FILE_TOO_LARGE' && job.code !== 'NOT_A_REPLAY' && <button className="btn btn-primary" onClick={onRetry}>Try again</button>}
+          {job.code === 'NO_SERVER' && <button className="btn btn-primary" onClick={() => { onDismiss(); useServer.getState().setSettingsOpen(true); }} data-testid="connect-server">Connect a server</button>}
+          {!['BAD_TYPE', 'FILE_TOO_LARGE', 'NOT_A_REPLAY', 'NO_SERVER', 'BAD_BUNDLE'].includes(job.code) && <button className="btn btn-primary" onClick={onRetry}>Try again</button>}
           <button className="btn" onClick={onDismiss}>Dismiss</button>
         </div>
       </div>
@@ -264,7 +307,7 @@ function StatCard({ icon, label, value, hint }: { icon: React.ReactNode; label: 
   );
 }
 
-function ReplayCard({ e, latest, onOpen, onDelete }: { e: LibraryEntry; latest: boolean; onOpen: () => void; onDelete: () => void }) {
+function ReplayCard({ e, latest, onOpen, onExport, onDelete }: { e: LibraryEntry; latest: boolean; onOpen: () => void; onExport: () => void; onDelete: () => void }) {
   return (
     <div className="panel rise group flex flex-col p-4 transition hover:border-white/15" data-testid="replay-card">
       <div className="flex items-start justify-between gap-2">
@@ -281,6 +324,7 @@ function ReplayCard({ e, latest, onOpen, onDelete }: { e: LibraryEntry; latest: 
       </div>
       <div className="mt-3 flex gap-2">
         <button className="btn btn-primary flex-1" onClick={onOpen}><Play size={14} /> Open in 3D</button>
+        <button className="btn-icon" onClick={onExport} aria-label={`Export ${e.fileName} as a .dropreplay file`} title="Export as .dropreplay (open it anywhere, no server needed)"><Download size={15} /></button>
         <button className="btn-icon" onClick={onDelete} aria-label={`Delete ${e.fileName}`}><Trash2 size={15} /></button>
       </div>
     </div>

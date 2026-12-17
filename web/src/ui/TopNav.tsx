@@ -1,5 +1,8 @@
 import { Github, Home, Sparkles } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { IS_STATIC_BUILD } from '../api/base';
+import { useServer } from '../state/server';
+import { ServerSettings } from './ServerSettings';
 import { openDemo } from '../App';
 import { useApp } from '../state/store';
 import { cx } from '../lib/format';
@@ -25,24 +28,16 @@ export function Logo() {
   );
 }
 
-type Health = { state: 'checking' } | { state: 'online'; parser: string } | { state: 'offline' };
-
 export function TopNav() {
   const view = useApp((s) => s.view);
   const closeReplay = useApp((s) => s.closeReplay);
-  const [health, setHealth] = useState<Health>({ state: 'checking' });
+  const { status, check, settingsOpen, setSettingsOpen } = useServer();
 
   useEffect(() => {
-    let alive = true;
-    const check = () =>
-      fetch('/api/health')
-        .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((j: { parser: string }) => alive && setHealth({ state: 'online', parser: j.parser }))
-        .catch(() => alive && setHealth({ state: 'offline' }));
-    check();
-    const id = setInterval(check, 15_000);
-    return () => { alive = false; clearInterval(id); };
-  }, []);
+    void check();
+    const id = setInterval(() => void check(), 15_000);
+    return () => clearInterval(id);
+  }, [check]);
 
   return (
     <header className="z-20 flex h-14 flex-none items-center justify-between border-b border-white/[0.07] bg-ink-950/80 px-4 backdrop-blur-md">
@@ -50,14 +45,18 @@ export function TopNav() {
         <Logo />
       </button>
       <nav className="flex items-center gap-2">
-        <span
-          className={cx('chip', health.state === 'online' && 'border-emerald-500/30 text-emerald-300', health.state === 'offline' && 'chip-warn')}
-          title={health.state === 'online' ? `Parser: ${health.parser}` : 'Replay parsing server status'}
-          data-testid="server-status"
-        >
-          <span className={cx('h-1.5 w-1.5 rounded-full', health.state === 'online' ? 'bg-emerald-400' : health.state === 'offline' ? 'bg-flame-500' : 'bg-ink-400')} />
-          {health.state === 'online' ? 'Parser online' : health.state === 'offline' ? 'Server offline' : 'Checking…'}
-        </span>
+        <div className="relative">
+          <button
+            onClick={() => setSettingsOpen(!settingsOpen)}
+            className={cx('chip cursor-pointer transition hover:border-white/25', status.state === 'online' && 'border-emerald-500/30 text-emerald-300', status.state === 'offline' && 'chip-warn')}
+            title={status.state === 'online' ? `Parser: ${status.parser}. Click to change server.` : 'Parsing server status. Click to connect one.'}
+            data-testid="server-status"
+          >
+            <span className={cx('h-1.5 w-1.5 rounded-full', status.state === 'online' ? 'bg-emerald-400' : status.state === 'offline' ? 'bg-flame-500' : 'bg-ink-400')} />
+            {status.state === 'online' ? 'Parser online' : status.state === 'offline' ? (IS_STATIC_BUILD ? 'No parser server' : 'Server offline') : 'Checking…'}
+          </button>
+          {settingsOpen && <ServerSettings />}
+        </div>
         <button className="btn" onClick={openDemo} data-testid="nav-demo">
           <Sparkles size={15} className="text-volt-300" /> Demo mode
         </button>

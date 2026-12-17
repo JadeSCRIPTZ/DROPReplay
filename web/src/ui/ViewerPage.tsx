@@ -1,5 +1,6 @@
-import { AlertTriangle, ArrowLeft, Keyboard, PanelLeft, PanelRight } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Download, Keyboard, PanelLeft, PanelRight } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { downloadBundle } from '../core/bundleFile';
 import { cx, formatBytes, formatClock } from '../lib/format';
 import { useApp, type RightTab } from '../state/store';
 import { ViewerScene } from '../viewer/Scene';
@@ -72,6 +73,7 @@ export function ViewerPage() {
               </div>
             )}
           </div>
+          <button className="btn-icon" onClick={() => downloadBundle(replay)} aria-label="Export as .dropreplay" title="Export this replay as a .dropreplay file (open it anywhere, no server needed)" data-testid="export"><Download size={16} /></button>
           <button className={cx('btn-icon', leftOpen && 'is-on')} onClick={() => set('leftOpen', !leftOpen)} aria-label="Toggle player panel"><PanelLeft size={16} /></button>
           <button className={cx('btn-icon', rightOpen && 'is-on')} onClick={() => set('rightOpen', !rightOpen)} aria-label="Toggle details panel"><PanelRight size={16} /></button>
         </div>

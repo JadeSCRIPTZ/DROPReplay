@@ -35,7 +35,8 @@ export interface Config {
   sampleIntervalSec: number;
   parserId: string;
   uploadDir: string;
-  corsOrigin: string | null;
+  /** Origins allowed to call the API from another site (e.g. the GitHub Pages site). */
+  corsOrigins: string[];
   serveWeb: boolean;
   webDist: string;
   uploadRateLimit: number;
@@ -53,7 +54,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sampleIntervalSec: num(env.SAMPLE_INTERVAL_SEC, 0.1),
     parserId: env.REPLAY_PARSER || 'xnocken',
     uploadDir: env.UPLOAD_DIR || path.join(os.tmpdir(), 'dropreplay-uploads'),
-    corsOrigin: env.CORS_ORIGIN || null,
+    corsOrigins: (env.CORS_ORIGIN ?? '').split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean),
     serveWeb: env.SERVE_WEB !== 'false',
     webDist: path.join(REPO_ROOT, 'web', 'dist'),
     uploadRateLimit: num(env.UPLOAD_RATE_LIMIT, 60),

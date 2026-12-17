@@ -59,6 +59,28 @@ describe('API', () => {
     expect(csp).toContain("frame-ancestors 'none'");
   });
 
+  it('answers CORS preflights only for configured origins, including Private Network Access', async () => {
+    const { app } = mk(okRunner, { CORS_ORIGIN: 'https://jadescriptz.github.io, http://localhost:5173/' });
+    const ok = await request(app).options('/api/replays').set('Origin', 'https://jadescriptz.github.io').set('Access-Control-Request-Method', 'POST').set('Access-Control-Request-Private-Network', 'true');
+    expect(ok.status).toBe(204);
+    expect(ok.headers['access-control-allow-origin']).toBe('https://jadescriptz.github.io');
+    expect(ok.headers['access-control-allow-private-network']).toBe('true');
+    expect(ok.headers['vary']).toContain('Origin');
+
+    const trailing = await request(app).get('/api/health').set('Origin', 'http://localhost:5173');
+    expect(trailing.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+
+    const evil = await request(app).options('/api/replays').set('Origin', 'https://evil.example').set('Access-Control-Request-Method', 'POST');
+    expect(evil.headers['access-control-allow-origin']).toBeUndefined();
+    expect(evil.headers['access-control-allow-private-network']).toBeUndefined();
+  });
+
+  it('sends no CORS headers at all when CORS_ORIGIN is not set', async () => {
+    const { app } = mk(okRunner);
+    const r = await request(app).get('/api/health').set('Origin', 'https://jadescriptz.github.io');
+    expect(r.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
   it('rejects non-.replay extensions and bad signatures', async () => {
     const { app } = mk(okRunner);
     const a = await request(app).post('/api/replays').attach('replay', Buffer.from('x'), 'a.txt');

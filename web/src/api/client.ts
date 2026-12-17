@@ -1,5 +1,6 @@
 import type { ApiError, JobState, ReplayData } from '@shared/types';
 import type { ReplayBundle } from '../core/replay';
+import { apiUrl } from './base';
 
 export class ApiClientError extends Error {
   constructor(
@@ -11,7 +12,7 @@ export class ApiClientError extends Error {
   }
 }
 
-const NETWORK_MSG = 'Could not reach the DROPReplay server. Start it with "npm run dev" (or "npm start") and try again.';
+const NETWORK_MSG = 'Could not reach the DROPReplay server. Start it with "npm start" (or "npm run dev"), and if you are using the hosted site make sure it is connected and CORS_ORIGIN allows this site.';
 
 async function readError(res: Response): Promise<ApiClientError> {
   try {
@@ -25,7 +26,7 @@ async function readError(res: Response): Promise<ApiClientError> {
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { signal });
+    res = await fetch(apiUrl(url), { signal });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiClientError('NETWORK', NETWORK_MSG);
@@ -38,7 +39,7 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 export function uploadReplay(file: File, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<{ jobId: string }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/replays');
+    xhr.open('POST', apiUrl('/api/replays'));
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     xhr.onerror = () => reject(new ApiClientError('NETWORK', NETWORK_MSG));
     xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'));
@@ -71,7 +72,7 @@ export async function pollJob(jobId: string, onUpdate: (j: JobState) => void, si
 async function fetchTracks(jobId: string, signal?: AbortSignal): Promise<Float32Array> {
   let res: Response;
   try {
-    res = await fetch(`/api/jobs/${jobId}/tracks`, { signal });
+    res = await fetch(apiUrl(`/api/jobs/${jobId}/tracks`), { signal });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiClientError('NETWORK', NETWORK_MSG);
@@ -103,6 +104,6 @@ export async function processReplayFile(file: File, onStatus: (s: ProcessStatus)
     return { id: crypto.randomUUID(), data, buffer };
   } finally {
     // The browser keeps its own copy (library); free the server's memory.
-    void fetch(`/api/jobs/${jobId}`, { method: 'DELETE' }).catch(() => undefined);
+    void fetch(apiUrl(`/api/jobs/${jobId}`), { method: 'DELETE' }).catch(() => undefined);
   }
 }
